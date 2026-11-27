@@ -1,0 +1,4 @@
+#!/bin/bash
+echo "$(date): hyprlock started (PID $$)" >> ~/.local/share/omarchy/hyprlock.log
+hyprlock "$@"
+echo "$(date): hyprlock exited" >> ~/.local/share/omarchy/hyprlock.log

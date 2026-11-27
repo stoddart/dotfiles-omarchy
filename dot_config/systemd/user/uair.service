@@ -1,0 +1,9 @@
+[Unit]
+Description=uair pomodoro timer
+
+[Service]
+ExecStart=/usr/bin/uair
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

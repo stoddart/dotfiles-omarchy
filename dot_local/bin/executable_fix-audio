@@ -1,8 +1,7 @@
 #!/bin/bash
-# Fix wireplumber state-stream.lua crash
-sudo cp ~/.local/share/omarchy/fixes/state-stream.lua /usr/share/wireplumber/scripts/node/state-stream.lua
 systemctl --user stop wireplumber
 rm -rf ~/.local/state/wireplumber
 systemctl --user start wireplumber
-sleep 2
+sleep 1
 wpctl set-volume @DEFAULT_AUDIO_SINK@ 100%
+echo "Audio fixed!"

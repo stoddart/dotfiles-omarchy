@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Advance one Metzger frequency list after every card in the current list is mature.
+
+Run this only while Anki is closed. It checks the list tagged
+`metzger::status::current`; if every card has an interval of at least 21 days
+and none are suspended or buried, it unlocks the next list.
+"""
+
+import os
+import subprocess
+import sys
+
+from anki.collection import Collection
+
+COLLECTION = os.environ.get(
+    "ANKI_COLLECTION", "/home/daniel/.local/share/Anki2/User 1/collection.anki2"
+)
+MODEL_NAME = "Metzger Frequency List"
+CURRENT = "metzger::status::current"
+LOCKED = "metzger::status::locked"
+UNLOCKED = "metzger::status::unlocked"
+COMPLETE = "metzger::status::complete"
+
+MATURE_DAYS = 21
+
+
+def tag_set(raw):
+    return set((raw or "").split())
+
+
+def notes_with_tag(col, mid, tag):
+    out = []
+    for nid, raw in col.db.execute("select id, tags from notes where mid=?", mid):
+        if tag in tag_set(raw):
+            out.append(nid)
+    return sorted(out)
+
+
+def card_ids(col, nids):
+    if not nids:
+        return []
+    ids = []
+    for start in range(0, len(nids), 400):
+        chunk = nids[start:start + 400]
+        placeholders = ",".join("?" for _ in chunk)
+        ids.extend(
+            row[0]
+            for row in col.db.execute(
+                f"select id from cards where nid in ({placeholders})", *chunk
+            )
+        )
+    return ids
+
+
+def band_of_note(col, nid):
+    raw = col.db.execute("select flds from notes where id=?", nid)[0][0]
+    return int(raw.split("\x1f")[1])
+
+
+def band_label(col, nid):
+    raw = col.db.execute("select flds from notes where id=?", nid)[0][0]
+    return raw.split("\x1f")[2]
+
+
+def main():
+    running = subprocess.run(
+        ["pgrep", "-f", "/usr/bin/anki"], capture_output=True, text=True
+    )
+    if running.returncode == 0 and running.stdout.strip():
+        print("Anki is running. Close it first, then run this script again.", file=sys.stderr)
+        return 1
+
+    col = Collection(COLLECTION)
+    model = col.models.by_name(MODEL_NAME)
+    if model is None:
+        print(f"Missing note type: {MODEL_NAME}", file=sys.stderr)
+        col.close()
+        return 1
+    mid = model["id"]
+
+    current_notes = notes_with_tag(col, mid, CURRENT)
+    if not current_notes:
+        locked = notes_with_tag(col, mid, LOCKED)
+        if locked:
+            print(
+                "No current list is marked, but locked lists remain. "
+                "Repair the tags in Anki before continuing.",
+                file=sys.stderr,
+            )
+            col.close()
+            return 1
+        print("All 35 Metzger lists are already unlocked. Nothing to do.")
+        col.close()
+        return 0
+    if len(current_notes) != 1:
+        # All notes in a list share the status tag, so one note represents the list.
+        bands = {band_of_note(col, nid) for nid in current_notes}
+        if len(bands) != 1:
+            print(
+                f"Expected one current list; found notes from bands {sorted(bands)}.",
+                file=sys.stderr,
+            )
+            col.close()
+            return 1
+    current_band = band_of_note(col, current_notes[0])
+
+    current_ids = card_ids(col, current_notes)
+    if not current_ids:
+        print(f"List {current_band} has no cards.", file=sys.stderr)
+        col.close()
+        return 1
+
+    stats = {"total": 0, "mature": 0, "suspended": 0, "buried": 0}
+    not_ready = []
+    placeholders = ",".join("?" for _ in current_ids)
+    rows = col.db.execute(
+        f"select c.id, c.queue, c.ivl, n.flds from cards c "
+        f"join notes n on n.id=c.nid where c.id in ({placeholders})",
+        *current_ids,
+    )
+    for cid, queue, ivl, flds in rows:
+        stats["total"] += 1
+        if queue == -1:
+            stats["suspended"] += 1
+        elif queue == -2:
+            stats["buried"] += 1
+        if ivl >= MATURE_DAYS and queue >= 0:
+            stats["mature"] += 1
+        else:
+            fields = flds.split("\x1f")
+            not_ready.append((fields[3], ivl, queue))
+
+    print(f"Metzger list {current_band}: {band_label(col, current_notes[0])}")
+    print(
+        f"  cards: {stats['total']} | mature (interval >= {MATURE_DAYS}d): "
+        f"{stats['mature']} | suspended: {stats['suspended']} | buried: {stats['buried']}"
+    )
+
+    if not_ready:
+        print(f"  not ready: {len(not_ready)}")
+        for greek, ivl, queue in not_ready[:10]:
+            state = "suspended" if queue == -1 else "buried" if queue == -2 else f"{ivl}d"
+            print(f"    {greek}: {state}")
+        if len(not_ready) > 10:
+            print(f"    ... and {len(not_ready) - 10} more")
+        print("  Next list stays locked. Run this again after those cards mature.")
+        col.close()
+        return 0
+
+    # Mark the current list complete/unlocked.
+    for nid in current_notes:
+        note = col.get_note(nid)
+        tags = [t for t in note.tags if t not in (CURRENT, LOCKED)]
+        tags.append(COMPLETE if current_band == 35 else UNLOCKED)
+        note.tags = sorted(set(tags))
+        col.update_note(note)
+
+    if current_band == 35:
+        print("All 35 lists complete. The Metzger sequence is finished.")
+    else:
+        next_band = current_band + 1
+        next_notes = notes_with_tag(col, mid, LOCKED)
+        next_notes = [nid for nid in next_notes if band_of_note(col, nid) == next_band]
+        if not next_notes:
+            print(f"Could not find locked notes for list {next_band}.", file=sys.stderr)
+            col.close()
+            return 1
+        next_ids = card_ids(col, next_notes)
+        for nid in next_notes:
+            note = col.get_note(nid)
+            tags = [t for t in note.tags if t != LOCKED]
+            tags.append(CURRENT)
+            note.tags = sorted(set(tags))
+            col.update_note(note)
+        col.sched.unsuspend_cards(next_ids)
+        print(f"List {current_band} mastered. Unlocked list {next_band}: {len(next_ids)} cards.")
+
+    col.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

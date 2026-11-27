@@ -1,0 +1,32 @@
+watchlist:
+# Foundation layer
+  - AAPL
+  - MSFT
+  - GOOGL
+  - NVDA
+  - AMZN
+  - META
+  - TSLA
+  - PLTR
+  - PHP=X
+  - BTC-USD
+  - GLD
+  - ^IXIC
+  - ^SPX
+  - ^NYA
+  - ^FTSE
+  - GS
+  - VTI
+
+  # Added for better sector + global coverage
+  - JPM
+  - XOM
+  - CVX
+  - UNH
+  - LLY
+  - WMT
+  - COST
+  - AMD
+  - MU
+  - V
+  - MA
