@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+
+last_registration=""
+
+while true; do
+    watcher_owner=$(
+        busctl --user get-name-owner org.kde.StatusNotifierWatcher 2>/dev/null |
+        awk -F'"' '{print $2}'
+    )
+
+    item=$(
+        busctl --user list --no-legend 2>/dev/null |
+        awk '$1 ~ /^org[.]kde[.]StatusNotifierItem-proton[.]vpn[.]app[.]gtk-/ {print $1; exit}'
+    )
+
+    if [[ -n "$watcher_owner" && -n "$item" ]]; then
+        registration="$watcher_owner:$item"
+
+        if [[ "$registration" != "$last_registration" ]]; then
+            if gdbus call --session \
+                --dest org.kde.StatusNotifierWatcher \
+                --object-path /StatusNotifierWatcher \
+                --method org.kde.StatusNotifierWatcher.RegisterStatusNotifierItem \
+                "$item" >/dev/null 2>&1; then
+                last_registration="$registration"
+            fi
+        fi
+    fi
+
+    sleep 2
+done

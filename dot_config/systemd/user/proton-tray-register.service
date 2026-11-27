@@ -1,0 +1,11 @@
+[Unit]
+Description=Register Proton VPN tray icon with StatusNotifierWatcher
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/proton-tray-register
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
