@@ -129,15 +129,30 @@ Item {
     }
 
     Column {
+      id: clockColumn
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.verticalCenter: parent.verticalCenter
       anchors.verticalCenterOffset: -170
       spacing: 6
 
+      // A soft shadow in the theme background color keeps the time and date
+      // legible over bright or busy wallpapers, where the lock text color on
+      // its own can wash out.
+      layer.enabled: true
+      layer.effect: MultiEffect {
+        autoPaddingEnabled: true
+        shadowEnabled: true
+        shadowColor: Color.background
+        shadowBlur: 1.0
+        shadowOpacity: 1.0
+        shadowHorizontalOffset: 0
+        shadowVerticalOffset: 1
+      }
+
       Text {
         anchors.horizontalCenter: parent.horizontalCenter
         text: Qt.formatDateTime(root.now, "HH:mm")
-        color: Color.lock.text
+        color: Qt.lighter(Color.lock.text, 1.3)
         font.family: Style.font.family
         font.pixelSize: Math.round(Style.font.display * 2.6)
       }
@@ -145,7 +160,7 @@ Item {
       Text {
         anchors.horizontalCenter: parent.horizontalCenter
         text: Qt.formatDateTime(root.now, "dddd, d MMMM yyyy")
-        color: Color.lock.placeholder
+        color: Qt.lighter(Color.lock.placeholder, 1.25)
         font.family: Style.font.family
         font.pixelSize: Math.round(Style.font.heading * 1.5)
       }

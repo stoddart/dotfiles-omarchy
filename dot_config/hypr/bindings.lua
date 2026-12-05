@@ -31,6 +31,9 @@
 -- Screenshot for Lofree (no working Print key)
 o.bind("SUPER + F2", "Screenshot", "omarchy-capture-screenshot")
 
+-- Book on the left half, terminal on the right half (see ~/.local/bin/read-book).
+o.bind("SUPER + SHIFT + R", "Read a book", "read-book")
+
 -- Nightlight toggle (SUPER + CTRL + N is now Network in Omarchy defaults)
 o.bind("SUPER + ALT + N", "Toggle nightlight", "omarchy-toggle-nightlight")
 

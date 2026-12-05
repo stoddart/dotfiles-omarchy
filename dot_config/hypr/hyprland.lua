@@ -27,3 +27,8 @@ require("default.hypr.toggles")
 
 -- Add any other personal Hyprland configuration below.
 -- o.window("qemu", { workspace = "5" })
+
+-- Omarchy tags PDF/epub readers as floating previews. Untag them so they tile
+-- and can share the screen with a terminal (see ~/.local/bin/read-book).
+o.window("org\\.gnome\\.Evince", { tag = "-floating-window" })
+o.window("(?i).*foliate.*", { tag = "-floating-window" })
